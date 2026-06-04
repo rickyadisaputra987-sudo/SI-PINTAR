@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin SI-PINTAR · Verifikasi Laporan</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg-primary: #0a0f1e;
+            --bg-card: #1a1f2e;
+            --bg-sidebar: #0d1321;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-orange: #f97316;
+            --accent-red: #ef4444;
+            --border-color: #1e293b;
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .container { width: 100%; max-width: 1200px; margin: 20px; }
+        /* Login */
+        .login-box {
+            background: var(--bg-card); border:1px solid var(--border-color); border-radius: var(--radius);
+            padding: 32px; max-width: 400px; margin: 0 auto; text-align: center;
+        }
+        .login-box h2 { margin-bottom: 20px; }
+        .form-group { margin-bottom: 16px; text-align: left; }
+        .form-group label { display:block; margin-bottom: 6px; color: var(--text-secondary); font-size: 0.85rem; }
+        .form-group input {
+            width: 100%; padding: 10px 14px; background: #0d1321; border:1px solid var(--border-color);
+            border-radius: var(--radius-sm); color: var(--text-primary); font-size: 0.9rem;
+        }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm);
+            font-weight: 600; font-size: 0.9rem; cursor: pointer; border: none; transition: 0.2s;
+        }
+        .btn-primary { background: var(--accent-blue); color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-danger { background: var(--accent-red); color: #fff; }
+        .btn-success { background: var(--accent-green); color: #fff; }
+        .btn-warning { background: var(--accent-yellow); color: #000; }
+        .btn-outline { background: transparent; border:1px solid var(--border-color); color: var(--text-primary); }
+        .btn-sm { padding: 5px 10px; font-size: 0.75rem; }
+        .error-msg { color: var(--accent-red); font-size: 0.8rem; margin-top: 8px; display: none; }
+        /* Admin Panel */
+        .admin-panel { display: none; }
+        .admin-header {
+            background: var(--bg-card); border:1px solid var(--border-color); border-radius: var(--radius);
+            padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;
+        }
+        .admin-header h1 { font-size: 1.3rem; }
+        .stats {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 12px; margin-bottom: 20px;
+        }
+        .stat-card {
+            background: var(--bg-card); border:1px solid var(--border-color); border-radius: var(--radius); padding: 16px;
+        }
+        .stat-value { font-size: 1.8rem; font-weight: 700; }
+        .stat-label { font-size: 0.8rem; color: #64748b; }
+        .table-container {
+            background: var(--bg-card); border:1px solid var(--border-color); border-radius: var(--radius); overflow-x: auto;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        th { background: #0d1321; padding: 12px; text-align: left; font-weight: 600; color: var(--text-secondary); border-bottom: 2px solid var(--border-color); }
+        td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+        .verified { color: var(--accent-green); font-weight: 600; }
+        .pending { color: var(--accent-yellow); font-weight: 600; }
+        .toolbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+        .toolbar select, .toolbar input {
+            padding: 6px 12px; background: #0d1321; border:1px solid var(--border-color); border-radius: var(--radius-sm);
+            color: var(--text-primary); font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- LOGIN BOX -->
+    <div id="loginBox" class="login-box">
+        <h2><i class="fas fa-lock"></i> Admin SI-PINTAR</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="username" required autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Masuk</button>
+            <div class="error-msg" id="loginError">Username atau password salah.</div>
+        </form>
+    </div>
+
+    <!-- ADMIN PANEL (tersembunyi sebelum login) -->
+    <div id="adminPanel" class="admin-panel">
+        <div class="admin-header">
+            <h1><i class="fas fa-shield-haltered"></i> Admin SI-PINTAR</h1>
+            <button class="btn btn-outline btn-sm" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card"><div class="stat-value" id="totalLaporan">0</div><div class="stat-label">Total Laporan</div></div>
+            <div class="stat-card"><div class="stat-value" id="pendingCount">0</div><div class="stat-label">Menunggu Verifikasi</div></div>
+            <div class="stat-card"><div class="stat-value" id="verifiedCount">0</div><div class="stat-label">Terverifikasi</div></div>
+        </div>
+
+        <div class="toolbar">
+            <select id="filterStatus" onchange="renderTabel()">
+                <option value="semua">Semua Status</option>
+                <option value="Menunggu Verifikasi">Menunggu</option>
+                <option value="Terverifikasi">Terverifikasi</option>
+            </select>
+            <button class="btn btn-success btn-sm" onclick="exportAll()"><i class="fas fa-file-csv"></i> Ekspor CSV</button>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Tgl</th><th>Nama</th><th>Desa</th><th>Kondisi</th><th>Deskripsi</th><th>Status</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="adminTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const STORAGE_KEY = 'sipintar_laporan';
+        const ADMIN_AUTH_KEY = 'sipintar_admin_logged_in';
+
+        // ==================== DUMMY LOGIN ====================
+        const VALID_USERNAME = 'admin';
+        const VALID_PASSWORD = 'sipintar2026'; // ganti sesuai keinginan
+
+        // Cek apakah sudah login
+        if (sessionStorage.getItem(ADMIN_AUTH_KEY) === 'true') {
+            document.getElementById('loginBox').style.display = 'none';
+            document.getElementById('adminPanel').style.display = 'block';
+            renderTabel();
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            if (username === VALID_USERNAME && password === VALID_PASSWORD) {
+                sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
+                document.getElementById('loginBox').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                renderTabel();
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+            }
+        });
+
+        window.logout = function() {
+            sessionStorage.removeItem(ADMIN_AUTH_KEY);
+            location.reload();
+        };
+
+        // ==================== DATA ====================
+        function getLaporan() {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        }
+
+        function saveLaporan(arr) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+            // Trigger event storage agar halaman utama terupdate
+            window.dispatchEvent(new Event('storage'));
+        }
+
+        // ==================== RENDER TABEL ====================
+        function renderTabel() {
+            const semua = getLaporan();
+            const filter = document.getElementById('filterStatus').value;
+            const filtered = filter === 'semua' ? semua : semua.filter(l => l.status === filter);
+
+            // Update statistik
+            document.getElementById('totalLaporan').textContent = semua.length;
+            document.getElementById('pendingCount').textContent = semua.filter(l => l.status !== 'Terverifikasi').length;
+            document.getElementById('verifiedCount').textContent = semua.filter(l => l.status === 'Terverifikasi').length;
+
+            let html = '';
+            filtered.forEach(l => {
+                const statusClass = l.status === 'Terverifikasi' ? 'verified' : 'pending';
+                html += `<tr>
+                    <td><code>${l.id}</code></td>
+                    <td>${l.tanggal}</td>
+                    <td>${l.nama || '-'}</td>
+                    <td>${l.desa}</td>
+                    <td>${l.kondisi}</td>
+                    <td style="max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${l.deskripsi || ''}">${l.deskripsi || '-'}</td>
+                    <td class="${statusClass}">${l.status}</td>
+                    <td>
+                        ${l.status !== 'Terverifikasi' ? 
+                            `<button class="btn btn-success btn-sm" onclick="verifikasi('${l.id}')"><i class="fas fa-check"></i> Verifikasi</button>
+                             <button class="btn btn-warning btn-sm" onclick="editLaporan('${l.id}')"><i class="fas fa-edit"></i></button>
+                             <button class="btn btn-danger btn-sm" onclick="hapusLaporan('${l.id}')"><i class="fas fa-trash"></i></button>`
+                            : `<span style="color:var(--accent-green);">✔</span> <button class="btn btn-danger btn-sm" onclick="hapusLaporan('${l.id}')"><i class="fas fa-trash"></i></button>`}
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('adminTableBody').innerHTML = html || '<tr><td colspan="8" style="text-align:center;">Tidak ada laporan.</td></tr>';
+        }
+
+        // ==================== AKSI ====================
+        window.verifikasi = function(id) {
+            const semua = getLaporan();
+            const idx = semua.findIndex(l => l.id === id);
+            if (idx !== -1) {
+                semua[idx].status = 'Terverifikasi';
+                saveLaporan(semua);
+                renderTabel();
+            }
+        };
+
+        window.editLaporan = function(id) {
+            const l = getLaporan().find(l => l.id === id);
+            if (!l) return;
+            const newDesa = prompt('Nama Desa:', l.desa);
+            const newKondisi = prompt('Kondisi:', l.kondisi);
+            if (newDesa && newKondisi) {
+                const semua = getLaporan();
+                const idx = semua.findIndex(x => x.id === id);
+                if (idx !== -1) {
+                    semua[idx].desa = newDesa;
+                    semua[idx].kondisi = newKondisi;
+                    saveLaporan(semua);
+                    renderTabel();
+                }
+            }
+        };
+
+        window.hapusLaporan = function(id) {
+            if (confirm('Hapus laporan ' + id + '?')) {
+                const semua = getLaporan().filter(l => l.id !== id);
+                saveLaporan(semua);
+                renderTabel();
+            }
+        };
+
+        window.exportAll = function() {
+            const semua = getLaporan();
+            let csv = 'ID,Tanggal,Nama,Desa,Kondisi,Deskripsi,Status\n';
+            semua.forEach(l => {
+                csv += `"${l.id}","${l.tanggal}","${l.nama || ''}","${l.desa}","${l.kondisi}","${l.deskripsi || ''}","${l.status}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'sipintar_admin_' + new Date().toISOString().slice(0,10) + '.csv';
+            a.click();
+        };
+
+        // Listener perubahan dari halaman utama
+        window.addEventListener('storage', function(e) {
+            if (e.key === STORAGE_KEY) {
+                renderTabel();
+            }
+        });
+
+        // Inisialisasi
+        if (sessionStorage.getItem(ADMIN_AUTH_KEY) === 'true') {
+            renderTabel();
+        }
+    })();
+</script>
+</body>
+</html>

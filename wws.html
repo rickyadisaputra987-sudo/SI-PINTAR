@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SI-PINTAR · 38 Provinsi · Pemerataan Infrastruktur Digital Nusantara</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0f1e;
+            --bg-card: #1a1f2e;
+            --bg-sidebar: #0d1321;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-orange: #f97316;
+            --accent-red: #ef4444;
+            --border-color: #1e293b;
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg-primary); color: var(--text-primary); display: flex; min-height: 100vh; }
+        .sidebar { width: 270px; background: var(--bg-sidebar); border-right:1px solid var(--border-color); display: flex; flex-direction: column; position: fixed; top:0; left:0; bottom:0; z-index:1200; overflow-y: auto; transition: transform 0.25s ease; }
+        .sidebar-header { padding:20px; border-bottom:1px solid var(--border-color); display: flex; align-items: center; gap:10px; }
+        .sidebar-logo { width:44px; height:44px; background: linear-gradient(135deg, var(--accent-blue), #06b6d4); border-radius: var(--radius-sm); display:flex; align-items:center; justify-content:center; font-size:1.4rem; font-weight:700; color:#fff; }
+        .sidebar-title { font-size:0.9rem; font-weight:700; line-height:1.3; }
+        .sidebar-title span { font-size:0.7rem; font-weight:400; color:#64748b; display:block; }
+        .sidebar-nav { flex:1; padding:12px; display:flex; flex-direction:column; gap:4px; }
+        .sidebar-nav a { display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius: var(--radius-sm); color: var(--text-secondary); text-decoration:none; font-size:0.85rem; cursor:pointer; transition: 0.2s; }
+        .sidebar-nav a:hover { background: rgba(255,255,255,0.05); color:var(--text-primary); }
+        .sidebar-nav a.active { background: rgba(59,130,246,0.15); color: var(--accent-blue); font-weight:600; }
+        .main-content { flex:1; margin-left:270px; padding:20px 24px; overflow-y:auto; min-height:100vh; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:10px; }
+        .badge { padding:5px 12px; border-radius:20px; font-size:0.75rem; font-weight:600; background: rgba(16,185,129,0.15); color:var(--accent-green); }
+        .stat-cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:12px; margin-bottom:20px; }
+        .stat-card { background: var(--bg-card); border:1px solid var(--border-color); border-radius: var(--radius); padding:18px; transition: 0.2s; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow:0 8px 20px rgba(0,0,0,0.3); }
+        .stat-card .icon { font-size:1.6rem; margin-bottom:8px; }
+        .stat-value { font-size:2rem; font-weight:700; }
+        .stat-label { font-size:0.8rem; color:#64748b; }
+        .grid-2col { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+        @media (max-width:1000px) { .grid-2col { grid-template-columns:1fr; } }
+        .panel { background: var(--bg-card); border:1px solid var(--border-color); border-radius: var(--radius); overflow:hidden; }
+        .panel-header { padding:14px 18px; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; }
+        .panel-body { padding:16px; }
+        .map-container { width:100%; height:420px; border-radius: var(--radius-sm); overflow:hidden; }
+        .leaflet-container { background: #0d1525 !important; }
+        .legend { background: var(--bg-card); padding:8px 12px; border-radius:6px; font-size:0.7rem; line-height:1.6; }
+        .legend i { width:12px; height:12px; display:inline-block; margin-right:4px; border-radius:2px; }
+        table { width:100%; border-collapse:collapse; font-size:0.8rem; }
+        th { background: #0d1321; padding:10px; text-align:left; font-weight:600; color:#94a3b8; }
+        td { padding:10px; border-bottom:1px solid var(--border-color); }
+        .btn { display:inline-flex; align-items:center; gap:5px; padding:8px 14px; border-radius:6px; font-weight:600; font-size:0.8rem; cursor:pointer; border:none; }
+        .btn-primary { background: var(--accent-blue); color:#fff; }
+        .btn-outline { background:transparent; border:1px solid var(--border-color); color:var(--text-primary); }
+        .btn-danger { background: var(--accent-red); color:#fff; }
+        .btn-warning { background: var(--accent-yellow); color:#000; }
+        .btn-sm { padding:5px 10px; font-size:0.7rem; }
+        .form-group { margin-bottom:12px; }
+        .form-group label { font-size:0.8rem; color:#94a3b8; display:block; margin-bottom:4px; }
+        .form-group input, .form-group select, .form-group textarea { width:100%; padding:8px 12px; background:#0d1321; border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); }
+        .ipid-badge { display:inline-block; padding:3px 8px; border-radius:10px; font-weight:700; font-size:0.75rem; }
+        .ipid-critical { background: rgba(239,68,68,0.2); color:var(--accent-red); }
+        .ipid-high { background: rgba(249,115,22,0.2); color:var(--accent-orange); }
+        .ipid-medium { background: rgba(245,158,11,0.2); color:var(--accent-yellow); }
+        .ipid-low { background: rgba(16,185,129,0.2); color:var(--accent-green); }
+        .toast { position:fixed; bottom:20px; right:20px; background:var(--accent-green); color:#000; padding:10px 18px; border-radius:6px; font-weight:600; z-index:9999; opacity:0; transition:0.3s; }
+        .toast.show { opacity:1; }
+        @media (max-width:768px) { .sidebar { transform: translateX(-100%); } .sidebar.open { transform: translateX(0); } .main-content { margin-left:0; padding:12px; } }
+        .hamburger { display:none; position:fixed; top:10px; left:10px; z-index:1300; background:var(--bg-card); padding:8px; border-radius:6px; cursor:pointer; }
+        @media (max-width:768px) { .hamburger { display:block; } .topbar { margin-top:30px; } }
+    </style>
+</head>
+<body>
+<button class="hamburger" id="hamburgerBtn">☰</button>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-logo">SI</div>
+        <div class="sidebar-title">SI-PINTAR<span>Pemerataan Infrastruktur Digital</span></div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+        <a class="active" data-page="dashboard"><i class="fas fa-th-large"></i> Dashboard</a>
+        <a data-page="peta"><i class="fas fa-map"></i> Peta Kesenjangan</a>
+        <a data-page="prioritas"><i class="fas fa-list-ol"></i> Prioritas Nasional</a>
+        <a data-page="grafik"><i class="fas fa-chart-pie"></i> Grafik</a>
+        <a data-page="lapor"><i class="fas fa-pen-to-square"></i> Laporkan</a>
+        <a data-page="status"><i class="fas fa-clock-rotate-left"></i> Status Laporan</a>
+        <a data-page="kalkulator"><i class="fas fa-calculator"></i> Kalkulator IPID</a>
+        <a data-page="daftardesa"><i class="fas fa-table"></i> Daftar Desa</a>
+    </nav>
+</aside>
+
+<main class="main-content" id="mainContent">
+    <!-- Dashboard -->
+    <section class="page active" id="page-dashboard">
+        <div class="topbar"><h2><i class="fas fa-satellite-dish"></i> Dashboard SI-PINTAR</h2><span class="badge"><i class="fas fa-sync-alt fa-spin"></i> Live Data</span></div>
+        <div class="stat-cards" id="statCards"></div>
+        <div class="grid-2col">
+            <div class="panel"><div class="panel-header">🗺️ Peta Prioritas Nasional <button class="btn btn-outline btn-sm" id="btnDetailPeta">Detail</button></div><div class="panel-body"><div class="map-container" id="dashMap"></div></div></div>
+            <div class="panel"><div class="panel-header">📈 Tren IPID Nasional</div><div class="panel-body"><canvas id="chartTrend" height="200"></canvas></div></div>
+        </div>
+        <div class="panel"><div class="panel-header">🔴 5 Provinsi dengan Kesenjangan Tertinggi</div><div class="panel-body"><table><thead><tr><th>#</th><th>Provinsi</th><th>IPID</th><th>Sinyal</th><th>BTS</th></tr></thead><tbody id="top5Table"></tbody></table></div></div>
+    </section>
+
+    <!-- Peta Full -->
+    <section class="page" id="page-peta">
+        <div class="topbar"><h2>🗺️ Peta Kesenjangan Digital 38 Provinsi</h2></div>
+        <div class="panel"><div class="panel-header">Warna = IPID · Klik/hover untuk detail</div><div class="panel-body"><div class="map-container" id="fullMap"></div><div class="legend" id="legendContainer"></div></div></div>
+    </section>
+
+    <!-- Prioritas Nasional -->
+    <section class="page" id="page-prioritas">
+        <div class="topbar"><h2>📊 Tabel Prioritas 38 Provinsi</h2><button class="btn btn-outline btn-sm" id="btnExportProv">Ekspor CSV</button></div>
+        <div class="panel"><table><thead><tr><th>#</th><th>Provinsi</th><th>IPID</th><th>Sinyal</th><th>BTS</th></tr></thead><tbody id="provTable"></tbody></table></div>
+    </section>
+
+    <!-- Grafik -->
+    <section class="page" id="page-grafik">
+        <div class="topbar"><h2>📉 Grafik & Statistik</h2></div>
+        <div class="grid-2col">
+            <div class="panel"><div class="panel-header">Distribusi Sinyal Nasional</div><div class="panel-body"><canvas id="chartSinyal"></canvas></div></div>
+            <div class="panel"><div class="panel-header">IPID per Provinsi (Urut dari Terburuk)</div><div class="panel-body"><canvas id="chartIPIDvsBTS" height="400"></canvas></div></div>
+        </div>
+    </section>
+
+    <!-- Lapor (DIPERBARUI DENGAN KABUPATEN, KECAMATAN, KONDISI LENGKAP) -->
+    <section class="page" id="page-lapor">
+        <div class="topbar"><h2>📝 Laporkan Kesenjangan</h2></div>
+        <div class="panel" style="max-width:700px;">
+            <div class="panel-header" id="formTitle">Formulir Laporan Baru</div>
+            <div class="panel-body">
+                <form id="formLapor">
+                    <input type="hidden" id="editId">
+                    <div class="form-group"><label>Nama Pelapor *</label><input type="text" id="namaPelapor" required></div>
+                    <div class="form-group"><label>Provinsi *</label><select id="provinsiLapor" required></select></div>
+                    <div class="form-group"><label>Kabupaten / Kota *</label><input type="text" id="kabupatenLapor" required></div>
+                    <div class="form-group"><label>Kecamatan *</label><input type="text" id="kecamatanLapor" required></div>
+                    <div class="form-group"><label>Desa / Kelurahan *</label><input type="text" id="desaLapor" required></div>
+                    <div class="form-group"><label>Kondisi Akses Internet *</label>
+                        <select id="kondisiLapor" required>
+                            <option value="">-- Pilih Kondisi --</option>
+                            <option>Blank Spot (Tidak ada sinyal)</option>
+                            <option>Sinyal Lemah (2G/Edge)</option>
+                            <option>Sinyal Sedang (3G/HSPA)</option>
+                            <option>Sinyal Baik (4G/LTE)</option>
+                            <option>Sinyal Sangat Baik (5G)</option>
+                            <option>Akses Tidak Stabil</option>
+                            <option>Lainnya</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Deskripsi Tambahan</label><textarea id="deskripsiLapor" rows="2" placeholder="Ceritakan kondisi sinyal, kendala, atau kebutuhan di wilayah Anda..."></textarea></div>
+                    <button type="submit" class="btn btn-primary" id="btnSubmit">Kirim Laporan</button>
+                    <button type="button" class="btn btn-outline" id="btnCancelEdit" style="display:none">Batal</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Status (TABEL DIPERBARUI DENGAN KOLOM BARU) -->
+    <section class="page" id="page-status">
+        <div class="topbar"><h2>📋 Status Laporan</h2></div>
+        <div class="panel">
+            <div class="table-container" style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Tanggal</th><th>Nama</th><th>Provinsi</th><th>Kab/Kota</th><th>Kecamatan</th><th>Desa</th><th>Kondisi</th><th>Status</th><th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyStatus"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Kalkulator IPID -->
+    <section class="page" id="page-kalkulator">
+        <div class="topbar"><h2>🧮 Kalkulator IPID Desa</h2></div>
+        <div class="panel" style="max-width:600px;"><div class="panel-header">Masukkan Data Desa</div><div class="panel-body"><form id="formIPID"><div class="form-group"><label>Nama Desa</label><input type="text" id="ipidNama" required></div><div class="form-group"><label>Provinsi</label><select id="ipidProvinsi" required></select></div><div class="form-group"><label>Penduduk (jiwa)</label><input type="number" id="ipidPenduduk" required min="0"></div><div class="form-group"><label>Jarak ke BTS (km)</label><input type="number" id="ipidJarak" required min="0" step="0.1"></div><div class="form-group"><label>Listrik</label><select id="ipidListrik" required><option value="ada">Ada (24 Jam)</option><option value="tidak">Tidak Ada</option></select></div><div class="form-group"><label>Luas Wilayah (km²)</label><input type="number" id="ipidLuas" required min="0" step="0.1"></div><button type="submit" class="btn btn-primary">Hitung & Simpan</button></form><div id="hasilIPID" style="margin-top:16px; padding:12px; background:#0d1321; border-radius:8px; display:none;"></div></div></div>
+    </section>
+
+    <!-- Daftar Desa -->
+    <section class="page" id="page-daftardesa">
+        <div class="topbar"><h2>📑 Daftar Desa Berdasarkan IPID</h2><button class="btn btn-outline btn-sm" id="btnExportDesa">Ekspor CSV</button></div>
+        <div class="panel"><table><thead><tr><th>#</th><th>Desa</th><th>Provinsi</th><th>IPID</th><th>Level</th><th>Rekomendasi</th><th>Aksi</th></tr></thead><tbody id="desaTable"></tbody></table></div>
+    </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function() {
+    // ==================== DATA 38 PROVINSI LENGKAP ====================
+    const provData = [
+        { nama:"Aceh", ipid:62.3, sinyal:"Sedang", bts:890, lat:4.5, lng:96.5 },
+        { nama:"Sumatera Utara", ipid:60.8, sinyal:"Baik", bts:1200, lat:2.5, lng:98.5 },
+        { nama:"Sumatera Barat", ipid:56.1, sinyal:"Baik", bts:650, lat:-0.5, lng:100.5 },
+        { nama:"Riau", ipid:58.4, sinyal:"Baik", bts:780, lat:0.5, lng:102.5 },
+        { nama:"Jambi", ipid:54.6, sinyal:"Baik", bts:430, lat:-1.5, lng:103.5 },
+        { nama:"Sumatera Selatan", ipid:52.3, sinyal:"Baik", bts:670, lat:-3.0, lng:104.5 },
+        { nama:"Bengkulu", ipid:50.7, sinyal:"Baik", bts:380, lat:-3.5, lng:102.5 },
+        { nama:"Lampung", ipid:48.2, sinyal:"Baik", bts:560, lat:-5.0, lng:105.5 },
+        { nama:"Kep. Bangka Belitung", ipid:46.5, sinyal:"Baik", bts:210, lat:-2.5, lng:106.5 },
+        { nama:"Kep. Riau", ipid:44.8, sinyal:"Sangat Baik", bts:380, lat:3.0, lng:106.5 },
+        { nama:"DKI Jakarta", ipid:18.3, sinyal:"Sangat Baik", bts:7800, lat:-6.2, lng:106.8 },
+        { nama:"Jawa Barat", ipid:32.5, sinyal:"Sangat Baik", bts:3400, lat:-6.8, lng:107.5 },
+        { nama:"Jawa Tengah", ipid:28.7, sinyal:"Sangat Baik", bts:2800, lat:-7.0, lng:110.0 },
+        { nama:"DI Yogyakarta", ipid:22.1, sinyal:"Sangat Baik", bts:950, lat:-7.8, lng:110.5 },
+        { nama:"Jawa Timur", ipid:24.3, sinyal:"Sangat Baik", bts:3200, lat:-7.5, lng:112.5 },
+        { nama:"Banten", ipid:38.2, sinyal:"Sangat Baik", bts:1100, lat:-6.0, lng:106.0 },
+        { nama:"Bali", ipid:20.6, sinyal:"Sangat Baik", bts:1100, lat:-8.5, lng:115.0 },
+        { nama:"Nusa Tenggara Barat", ipid:42.3, sinyal:"Baik", bts:420, lat:-8.5, lng:117.5 },
+        { nama:"Nusa Tenggara Timur", ipid:85.1, sinyal:"Lemah", bts:320, lat:-8.8, lng:121.5 },
+        { nama:"Kalimantan Barat", ipid:64.7, sinyal:"Sedang", bts:510, lat:0.0, lng:110.5 },
+        { nama:"Kalimantan Tengah", ipid:66.2, sinyal:"Sedang", bts:420, lat:-2.0, lng:113.5 },
+        { nama:"Kalimantan Selatan", ipid:36.5, sinyal:"Sangat Baik", bts:480, lat:-3.0, lng:115.0 },
+        { nama:"Kalimantan Timur", ipid:40.8, sinyal:"Baik", bts:520, lat:0.5, lng:117.5 },
+        { nama:"Kalimantan Utara", ipid:80.4, sinyal:"Lemah", bts:210, lat:2.5, lng:116.5 },
+        { nama:"Sulawesi Utara", ipid:34.2, sinyal:"Sangat Baik", bts:340, lat:1.5, lng:124.5 },
+        { nama:"Sulawesi Tengah", ipid:70.1, sinyal:"Sedang", bts:340, lat:-1.0, lng:120.5 },
+        { nama:"Sulawesi Selatan", ipid:30.1, sinyal:"Sangat Baik", bts:1100, lat:-4.5, lng:120.0 },
+        { nama:"Sulawesi Tenggara", ipid:68.5, sinyal:"Sedang", bts:285, lat:-4.0, lng:122.5 },
+        { nama:"Gorontalo", ipid:72.3, sinyal:"Sedang", bts:165, lat:0.5, lng:123.0 },
+        { nama:"Sulawesi Barat", ipid:74.8, sinyal:"Sedang", bts:195, lat:-2.5, lng:119.5 },
+        { nama:"Maluku", ipid:76.2, sinyal:"Lemah", bts:278, lat:-3.0, lng:128.5 },
+        { nama:"Maluku Utara", ipid:82.6, sinyal:"Lemah", bts:185, lat:0.5, lng:127.5 },
+        { nama:"Papua Barat", ipid:87.3, sinyal:"Sangat Lemah", bts:41, lat:-1.5, lng:134 },
+        { nama:"Papua Barat Daya", ipid:89.1, sinyal:"Sangat Lemah", bts:35, lat:-2.0, lng:131 },
+        { nama:"Papua", ipid:92.8, sinyal:"Sangat Lemah", bts:60, lat:-2.5, lng:140 },
+        { nama:"Papua Selatan", ipid:90.4, sinyal:"Sangat Lemah", bts:48, lat:-5.0, lng:139 },
+        { nama:"Papua Tengah", ipid:93.5, sinyal:"Sangat Lemah", bts:30, lat:-3.5, lng:137 },
+        { nama:"Papua Pegunungan", ipid:94.2, sinyal:"Sangat Lemah", bts:25, lat:-3.8, lng:139.5 }
+    ];
+    provData.sort((a,b) => b.ipid - a.ipid);
+
+    // ==================== FUNGSI WARNA ====================
+    function getColor(ipid) {
+        if (ipid > 80) return '#ef4444';
+        if (ipid > 60) return '#f97316';
+        if (ipid > 40) return '#f59e0b';
+        return '#10b981';
+    }
+    function getIPIDClass(ipid) {
+        if (ipid > 80) return 'ipid-critical';
+        if (ipid > 60) return 'ipid-high';
+        if (ipid > 40) return 'ipid-medium';
+        return 'ipid-low';
+    }
+
+    // ==================== PETA ====================
+    let dashMap, fullMap;
+    function createProvinceCircles(map) {
+        provData.forEach(p => {
+            L.circleMarker([p.lat, p.lng], {
+                radius: 8, fillColor: getColor(p.ipid), color: '#fff', weight: 1.5, fillOpacity: 0.85
+            }).bindTooltip(`<b>${p.nama}</b><br>IPID: ${p.ipid}`, {sticky:true})
+              .bindPopup(`<b>${p.nama}</b><br>IPID: ${p.ipid}<br>Sinyal: ${p.sinyal}<br>BTS: ${p.bts}`).addTo(map);
+        });
+    }
+    function initMap(id, isDash=false) {
+        const el = document.getElementById(id); if (!el) return null;
+        if (id==='dashMap' && dashMap) { dashMap.remove(); dashMap=null; }
+        if (id==='fullMap' && fullMap) { fullMap.remove(); fullMap=null; }
+        const map = L.map(id, {center:[-2.5,118], zoom:isDash?4.5:5, zoomControl:true, attributionControl:false, scrollWheelZoom:!isDash});
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:19}).addTo(map);
+        createProvinceCircles(map);
+        if (id==='dashMap') dashMap=map; else fullMap=map;
+        return map;
+    }
+
+    // ==================== NAVIGASI ====================
+    function navigateTo(page) {
+        document.querySelectorAll('#sidebarNav a').forEach(a=>a.classList.remove('active'));
+        const lnk = document.querySelector(`#sidebarNav a[data-page="${page}"]`); if(lnk) lnk.classList.add('active');
+        document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+        document.getElementById('page-'+page).classList.add('active');
+        if (page==='dashboard') { if(!dashMap) initMap('dashMap',true); else setTimeout(()=>dashMap.invalidateSize(),100); updateDashboard(); }
+        if (page==='peta') { if(!fullMap) initMap('fullMap'); else setTimeout(()=>fullMap.invalidateSize(),100); }
+        if (page==='prioritas') renderProvTable();
+        if (page==='grafik') renderGrafik();
+        if (page==='lapor') { resetForm(); populateProvSelect('provinsiLapor'); }
+        if (page==='status') renderStatus();
+        if (page==='kalkulator') populateProvSelect('ipidProvinsi');
+        if (page==='daftardesa') renderDesaTable();
+    }
+    document.getElementById('sidebarNav').addEventListener('click', e => {
+        const a = e.target.closest('a'); if (a?.dataset.page) { e.preventDefault(); navigateTo(a.dataset.page); }
+    });
+    document.getElementById('btnDetailPeta').addEventListener('click', ()=>navigateTo('peta'));
+    document.getElementById('btnExportProv').addEventListener('click', exportProvinsi);
+    document.getElementById('btnExportDesa').addEventListener('click', exportDesa);
+    document.getElementById('hamburgerBtn').addEventListener('click', ()=>document.getElementById('sidebar').classList.toggle('open'));
+
+    // ==================== DASHBOARD ====================
+    function updateDashboard() {
+        const avg = (provData.reduce((s,p)=>s+p.ipid,0)/provData.length).toFixed(1);
+        const verified = getLaporan().filter(l=>l.status==='Terverifikasi').length;
+        const totalBTS = provData.reduce((s,p)=>s+p.bts,0);
+        document.getElementById('statCards').innerHTML = `
+            <div class="stat-card"><div class="icon" style="color:#ef4444;"><i class="fas fa-exclamation-triangle"></i></div><div class="stat-value">12.048</div><div class="stat-label">Desa Blank Spot</div></div>
+            <div class="stat-card"><div class="icon" style="color:#f97316;"><i class="fas fa-signal"></i></div><div class="stat-value">${avg}</div><div class="stat-label">Rata-rata IPID Nasional</div></div>
+            <div class="stat-card"><div class="icon" style="color:#f59e0b;"><i class="fas fa-bolt"></i></div><div class="stat-value">8.712</div><div class="stat-label">Desa Tanpa Listrik</div></div>
+            <div class="stat-card"><div class="icon" style="color:#10b981;"><i class="fas fa-check-circle"></i></div><div class="stat-value">${verified}</div><div class="stat-label">Laporan Terverifikasi</div></div>
+            <div class="stat-card"><div class="icon" style="color:#3b82f6;"><i class="fas fa-tower-cell"></i></div><div class="stat-value">${totalBTS.toLocaleString()}</div><div class="stat-label">Total BTS Nasional</div></div>`;
+        const top5 = provData.slice(0,5);
+        document.getElementById('top5Table').innerHTML = top5.map((p,i)=>`<tr><td>${i+1}</td><td>${p.nama}</td><td><span class="ipid-badge ${getIPIDClass(p.ipid)}">${p.ipid}</span></td><td>${p.sinyal}</td><td>${p.bts}</td></tr>`).join('');
+    }
+    function renderProvTable() {
+        document.getElementById('provTable').innerHTML = provData.map((p,i)=>`<tr><td>${i+1}</td><td>${p.nama}</td><td><span class="ipid-badge ${getIPIDClass(p.ipid)}">${p.ipid}</span></td><td>${p.sinyal}</td><td>${p.bts}</td></tr>`).join('');
+    }
+    function exportProvinsi() {
+        let csv='No,Provinsi,IPID,Sinyal,BTS\n'; provData.forEach((p,i)=>csv+=`${i+1},${p.nama},${p.ipid},${p.sinyal},${p.bts}\n`);
+        downloadCSV(csv,'prioritas_38_provinsi.csv');
+    }
+
+    // ==================== GRAFIK ====================
+    function renderGrafik() {
+        const ctx1 = document.getElementById('chartSinyal');
+        if (ctx1.chart) ctx1.chart.destroy();
+        const sinyal={}; provData.forEach(p=>sinyal[p.sinyal]=(sinyal[p.sinyal]||0)+1);
+        ctx1.chart = new Chart(ctx1, {type:'pie', data:{labels:Object.keys(sinyal), datasets:[{data:Object.values(sinyal), backgroundColor:['#ef4444','#f97316','#f59e0b','#10b981']}]}});
+
+        const ctx2 = document.getElementById('chartIPIDvsBTS');
+        if (ctx2.chart) ctx2.chart.destroy();
+        const labels = provData.map(p=>p.nama);
+        const ipidValues = provData.map(p=>p.ipid);
+        const bgColors = provData.map(p=>getColor(p.ipid));
+        ctx2.chart = new Chart(ctx2, {
+            type: 'bar',
+            data: { labels, datasets: [{ label:'IPID', data:ipidValues, backgroundColor:bgColors, borderColor:bgColors, borderWidth:1 }] },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { color:'#94a3b8', maxRotation:45, minRotation:45, font:{size:8} } },
+                    y: { beginAtZero:true, max:100, title:{display:true, text:'IPID', color:'#94a3b8'}, ticks:{color:'#94a3b8'} }
+                },
+                plugins: { legend:{display:false}, tooltip:{callbacks:{label:(ctx)=>{ const p=provData[ctx.dataIndex]; return `IPID: ${p.ipid} | BTS: ${p.bts}`; }}} }
+            }
+        });
+    }
+
+    // ==================== LAPORAN (DIPERBARUI) ====================
+    function getLaporan() { return JSON.parse(localStorage.getItem('sipintar_laporan')||'[]'); }
+    function saveLaporan(arr) { localStorage.setItem('sipintar_laporan', JSON.stringify(arr)); window.dispatchEvent(new Event('storage')); }
+
+    document.getElementById('formLapor').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const id = document.getElementById('editId').value || 'LAP-'+Date.now().toString(36);
+        const laporan = {
+            id, tanggal: new Date().toISOString().slice(0,10),
+            nama: document.getElementById('namaPelapor').value,
+            provinsi: document.getElementById('provinsiLapor').value,
+            kabupaten: document.getElementById('kabupatenLapor').value,
+            kecamatan: document.getElementById('kecamatanLapor').value,
+            desa: document.getElementById('desaLapor').value,
+            kondisi: document.getElementById('kondisiLapor').value,
+            deskripsi: document.getElementById('deskripsiLapor').value,
+            status: document.getElementById('editId').value ? (getLaporan().find(x=>x.id===id)?.status||'Menunggu Verifikasi') : 'Menunggu Verifikasi'
+        };
+        let arr = getLaporan();
+        if (document.getElementById('editId').value) {
+            const idx = arr.findIndex(x => x.id === id);
+            if (idx !== -1) arr[idx] = laporan;
+        } else arr.unshift(laporan);
+        saveLaporan(arr);
+        resetForm();
+        renderStatus();
+        toast('✅ Laporan tersimpan');
+    });
+
+    function editLaporan(id) {
+        const l = getLaporan().find(x => x.id === id); if (!l) return;
+        document.getElementById('editId').value = l.id;
+        document.getElementById('namaPelapor').value = l.nama || '';
+        document.getElementById('provinsiLapor').value = l.provinsi || '';
+        document.getElementById('kabupatenLapor').value = l.kabupaten || '';
+        document.getElementById('kecamatanLapor').value = l.kecamatan || '';
+        document.getElementById('desaLapor').value = l.desa || '';
+        document.getElementById('kondisiLapor').value = l.kondisi || '';
+        document.getElementById('deskripsiLapor').value = l.deskripsi || '';
+        document.getElementById('formTitle').textContent = 'Edit Laporan';
+        document.getElementById('btnSubmit').textContent = 'Simpan';
+        document.getElementById('btnCancelEdit').style.display = 'inline-flex';
+        navigateTo('lapor');
+    }
+
+    function hapusLaporan(id) {
+        if (confirm('Hapus laporan ini?')) {
+            saveLaporan(getLaporan().filter(x => x.id !== id));
+            renderStatus();
+            toast('🗑️ Dihapus');
+        }
+    }
+
+    document.getElementById('btnCancelEdit').addEventListener('click', ()=>{ resetForm(); toast('Edit dibatalkan'); });
+
+    function resetForm() {
+        document.getElementById('formLapor').reset();
+        document.getElementById('editId').value = '';
+        document.getElementById('formTitle').textContent = 'Formulir Laporan Baru';
+        document.getElementById('btnSubmit').textContent = 'Kirim Laporan';
+        document.getElementById('btnCancelEdit').style.display = 'none';
+    }
+
+    // Status dengan kolom kabupaten/kecamatan
+    function renderStatus() {
+        const arr = getLaporan();
+        document.getElementById('tbodyStatus').innerHTML = arr.map(l => {
+            const sc = l.status === 'Terverifikasi' ? 'var(--accent-green)' : 'var(--accent-yellow)';
+            return `<tr>
+                <td>${l.id}</td><td>${l.tanggal}</td><td>${l.nama || '-'}</td><td>${l.provinsi || '-'}</td>
+                <td>${l.kabupaten || '-'}</td><td>${l.kecamatan || '-'}</td><td>${l.desa || '-'}</td>
+                <td>${l.kondisi || '-'}</td><td style="color:${sc}">${l.status}</td>
+                <td>${l.status!=='Terverifikasi'?`<button class="btn btn-warning btn-sm edit-btn" data-id="${l.id}"><i class="fas fa-edit"></i></button> <button class="btn btn-danger btn-sm delete-btn" data-id="${l.id}"><i class="fas fa-trash"></i></button>`:'✔'}</td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="10" style="text-align:center;">Belum ada laporan.</td></tr>';
+        document.querySelectorAll('.edit-btn').forEach(b=>b.addEventListener('click',function(){ editLaporan(this.dataset.id); }));
+        document.querySelectorAll('.delete-btn').forEach(b=>b.addEventListener('click',function(){ hapusLaporan(this.dataset.id); }));
+    }
+
+    // Sinkronisasi dengan admin
+    window.addEventListener('storage', (e) => { if (e.key === 'sipintar_laporan') { renderStatus(); toast('🔄 Data diperbarui oleh admin.'); } });
+
+    function populateProvSelect(selId) {
+        const sel = document.getElementById(selId); if(!sel) return;
+        sel.innerHTML = '<option value="">-- Pilih --</option>';
+        provData.forEach(p=>{ const o=document.createElement('option'); o.value=p.nama; o.textContent=p.nama; sel.appendChild(o); });
+    }
+
+    // ==================== KALKULATOR IPID ====================
+    function getDesaData() { return JSON.parse(localStorage.getItem('sipintar_desa')||'[]'); }
+    function saveDesaData(arr) { localStorage.setItem('sipintar_desa', JSON.stringify(arr)); }
+
+    document.getElementById('formIPID').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const penduduk = +document.getElementById('ipidPenduduk').value||0;
+        const jarak = +document.getElementById('ipidJarak').value||0;
+        const listrik = document.getElementById('ipidListrik').value==='tidak'?1:0;
+        const luas = +document.getElementById('ipidLuas').value||0;
+        const pNorm = Math.min(penduduk/5000,1), jNorm = Math.min(jarak/200,1), lNorm = Math.min(luas/1000,1);
+        let ipid = Math.round((jNorm*40 + listrik*30 + (1-pNorm)*20 + lNorm*10)*10)/10;
+        ipid = Math.min(ipid,100);
+        const level = ipid>80?'Kritis':ipid>60?'Tinggi':ipid>40?'Sedang':'Rendah';
+        const rekom = ipid>80?'Prioritas Utama: Bangun BTS dan listrik segera.':ipid>60?'Prioritas Tinggi: Perluas jaringan dan pasang listrik.':ipid>40?'Prioritas Sedang: Tingkatkan kapasitas BTS.':'Akses memadai, pemeliharaan rutin.';
+        const desa = {
+            nama: document.getElementById('ipidNama').value,
+            provinsi: document.getElementById('ipidProvinsi').value,
+            penduduk, jarak, listrik: listrik?'Tidak':'Ada', luas, ipid, level, rekomendasi: rekom,
+            tanggal: new Date().toISOString().slice(0,10)
+        };
+        let arr = getDesaData(); arr.unshift(desa); saveDesaData(arr);
+        document.getElementById('hasilIPID').style.display='block';
+        document.getElementById('hasilIPID').innerHTML = `<b>${desa.nama}, ${desa.provinsi}</b><br>IPID: <span class="ipid-badge ${getIPIDClass(ipid)}">${ipid}</span> (${level})<br>Rekomendasi: ${rekom}`;
+        document.getElementById('formIPID').reset();
+        renderDesaTable();
+        toast('✅ Desa disimpan');
+    });
+
+    function renderDesaTable() {
+        const arr = getDesaData();
+        document.getElementById('desaTable').innerHTML = arr.map((d,i)=>`<tr>
+            <td>${i+1}</td><td>${d.nama}</td><td>${d.provinsi}</td>
+            <td><span class="ipid-badge ${getIPIDClass(d.ipid)}">${d.ipid}</span></td>
+            <td>${d.level}</td><td style="font-size:0.7rem;">${d.rekomendasi}</td>
+            <td><button class="btn btn-danger btn-sm delete-desa-btn" data-index="${i}"><i class="fas fa-trash"></i></button></td>
+        </tr>`).join('') || '<tr><td colspan="7">Belum ada data desa.</td></tr>';
+        document.querySelectorAll('.delete-desa-btn').forEach(b=>b.addEventListener('click',function(){
+            let a=getDesaData(); a.splice(+this.dataset.index,1); saveDesaData(a); renderDesaTable(); toast('Desa dihapus');
+        }));
+    }
+
+    function exportDesa() {
+        let csv='No,Nama,Provinsi,IPID,Level,Rekomendasi\n';
+        getDesaData().forEach((d,i)=>csv+=`${i+1},${d.nama},${d.provinsi},${d.ipid},${d.level},"${d.rekomendasi}"\n`);
+        downloadCSV(csv,'daftar_desa_ipid.csv');
+    }
+
+    function toast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+    function downloadCSV(csv,fn) { const b=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fn; a.click(); }
+
+    // ==================== INIT ====================
+    document.addEventListener('DOMContentLoaded', ()=>{
+        initMap('dashMap',true);
+        initMap('fullMap');
+        new Chart(document.getElementById('chartTrend'), {
+            type:'line', data:{labels:['Jan','Mar','Mei','Jul','Sep','Nov'], datasets:[{label:'IPID Nasional', data:[62,60,58,56,55,52], borderColor:'#3b82f6', tension:0.4}]},
+            options:{responsive:true, plugins:{legend:{display:false}}}
+        });
+        updateDashboard();
+        renderProvTable();
+        renderStatus();
+        populateProvSelect('provinsiLapor');
+        populateProvSelect('ipidProvinsi');
+        renderDesaTable();
+        document.getElementById('legendContainer').innerHTML = `
+            <i style="background:#ef4444;"></i> Kritis (IPID > 80)<br>
+            <i style="background:#f97316;"></i> Tinggi (60-80)<br>
+            <i style="background:#f59e0b;"></i> Sedang (40-60)<br>
+            <i style="background:#10b981;"></i> Rendah (< 40)
+        `;
+    });
+})();
+</script>
+</body>
+</html>
